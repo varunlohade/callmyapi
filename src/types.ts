@@ -87,6 +87,48 @@ export interface RequestTab {
   sourceId?: string;
 }
 
+// ─── UI Test mode ──────────────────────────────────────────────────────────
+// A "frontend under test": a self-contained HTML document that talks to the
+// harness over postMessage. It owns its own sample data for each state; the
+// harness only commands WHICH state to render (plus the live payload).
+
+export type TestState =
+  | 'idle'
+  | 'loading'
+  | 'success'
+  | 'empty'
+  | 'edge'
+  | 'error-network'
+  | 'http-401'
+  | 'http-403'
+  | 'http-404'
+  | 'http-429'
+  | 'http-500'
+  | 'live';
+
+export interface Frontend {
+  id: string;
+  name: string;
+  figmaUrl?: string;
+  html: string; // self-contained HTML implementing the harness contract
+  boundRequestId?: string; // collection request id used for the "live" state
+  createdAt: number;
+}
+
+// The message the harness posts into the frontend iframe.
+export interface HarnessMessage {
+  source: 'callmyapi';
+  state: TestState;
+  payload?: {
+    ok: boolean;
+    status?: number;
+    statusText?: string;
+    body?: string;
+    error?: string;
+    time?: number;
+  };
+}
+
 export const newKeyValue = (key = '', value = ''): KeyValue => ({
   id: crypto.randomUUID(),
   key,

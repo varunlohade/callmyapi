@@ -3,17 +3,32 @@ import { persist } from 'zustand/middleware';
 import {
   Collection,
   CollectionItem,
+  Frontend,
   RequestData,
   RequestItem,
   RequestTab,
   ResponseData,
   emptyRequest,
 } from './types';
+import { SAMPLE_FRONTEND_HTML } from './lib/sampleFrontend';
+
+export type AppMode = 'api' | 'uitest';
 
 interface State {
   collections: Collection[];
   tabs: RequestTab[];
   activeTabId: string | null;
+
+  // UI Test mode
+  mode: AppMode;
+  frontends: Frontend[];
+  activeFrontendId: string | null;
+  setMode: (mode: AppMode) => void;
+  addFrontend: (f: { name: string; figmaUrl?: string; html: string }) => string;
+  updateFrontend: (id: string, patch: Partial<Frontend>) => void;
+  deleteFrontend: (id: string) => void;
+  setActiveFrontend: (id: string | null) => void;
+  findRequestById: (id: string) => RequestItem | null;
 
   // collections
   addCollection: (name: string) => string;
@@ -62,6 +77,70 @@ export const useStore = create<State>()(
       collections: [],
       tabs: [],
       activeTabId: null,
+
+      mode: 'api',
+      frontends: [
+        {
+          id: 'sample-products',
+          name: 'Sample · Products list',
+          html: SAMPLE_FRONTEND_HTML,
+          createdAt: 0,
+        },
+      ],
+      activeFrontendId: 'sample-products',
+
+      setMode: (mode) => set({ mode }),
+
+      addFrontend: ({ name, figmaUrl, html }) => {
+        const id = crypto.randomUUID();
+        set((s) => ({
+          frontends: [
+            ...s.frontends,
+            { id, name, figmaUrl, html, createdAt: Date.now() },
+          ],
+          activeFrontendId: id,
+        }));
+        return id;
+      },
+
+      updateFrontend: (id, patch) => {
+        set((s) => ({
+          frontends: s.frontends.map((f) =>
+            f.id === id ? { ...f, ...patch } : f,
+          ),
+        }));
+      },
+
+      deleteFrontend: (id) => {
+        set((s) => {
+          const frontends = s.frontends.filter((f) => f.id !== id);
+          const activeFrontendId =
+            s.activeFrontendId === id
+              ? frontends[0]?.id ?? null
+              : s.activeFrontendId;
+          return { frontends, activeFrontendId };
+        });
+      },
+
+      setActiveFrontend: (id) => set({ activeFrontendId: id }),
+
+      findRequestById: (id) => {
+        const search = (items: CollectionItem[]): RequestItem | null => {
+          for (const item of items) {
+            if (item.type === 'request' && item.id === id) return item;
+            if (item.type === 'folder') {
+              const found = search(item.items);
+              if (found) return found;
+            }
+          }
+          return null;
+        };
+        for (const col of get().collections) {
+          const found = search(col.items);
+          if (found) return found;
+        }
+        return null;
+      },
 
       addCollection: (name) => {
         const id = crypto.randomUUID();
@@ -242,6 +321,9 @@ export const useStore = create<State>()(
         collections: s.collections,
         tabs: s.tabs.map((t) => ({ ...t, response: null, loading: false })),
         activeTabId: s.activeTabId,
+        mode: s.mode,
+        frontends: s.frontends,
+        activeFrontendId: s.activeFrontendId,
       }),
     },
   ),
